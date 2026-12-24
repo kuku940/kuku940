@@ -23,5 +23,5 @@
 </p>
 
 <p>
-  <picture><source media="(max-width: 650px)" srcset="./assets/constellation-narrow.svg"><img width="100%" alt="截至 2026.12.23 的历年 GitHub 贡献数 · 2015 年 94 次 / 2016 年 92 次 / 2017 年 3 次 / 2018 年 18 次 / 2019 年 56 次 / 2020 年 99 次 / 2021 年 13 次 / 2022 年 1 次 / 2023 年 13 次 / 2024 年 2 次 / 2025 年 1 次 / 2026 年 30 次" src="./assets/constellation.svg"></picture>
+  <picture><source media="(max-width: 650px)" srcset="./assets/contribution-flight-narrow.svg"><img width="100%" alt="截至 2026.12.23 的历年 GitHub 贡献数 · 2015 年 94 次 / 2016 年 92 次 / 2017 年 3 次 / 2018 年 18 次 / 2019 年 56 次 / 2020 年 99 次 / 2021 年 13 次 / 2022 年 1 次 / 2023 年 13 次 / 2024 年 2 次 / 2025 年 1 次 / 2026 年 30 次" src="./assets/contribution-flight.svg"></picture>
 </p>

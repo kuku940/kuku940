@@ -660,7 +660,7 @@ def build():
         ],
         [
             block(
-                "constellation",
+                "contribution-flight",
                 lambda s, d: chart(s),
                 "截至 "
                 + AS_OF
