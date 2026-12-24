@@ -437,7 +437,7 @@ def render(key, fn, small=False, dark=False):
     return "./" + url
 
 
-def block(key, fn, alt, url=None, theme=False, half=False):
+def block(key, fn, alt, url=None, theme=False, half=False, loop=None):
     items = []
     if theme:
         items.append(("(max-width: 650px) and (prefers-color-scheme: dark)", True, True))
@@ -445,6 +445,13 @@ def block(key, fn, alt, url=None, theme=False, half=False):
     if theme:
         items.append(("(prefers-color-scheme: dark)", False, True))
     html = "<picture>"
+    if loop:
+        # Keep the original, responsive SVGs for visitors who prefer reduced motion.
+        html += f'<source media="(max-width: 650px) and (prefers-reduced-motion: reduce)" srcset="{render(key, fn, True)}">'
+        html += f'<source media="(prefers-reduced-motion: reduce)" srcset="{render(key, fn)}">'
+        html += f'<source media="(max-width: 650px)" srcset="./assets/{loop}-narrow.gif">'
+        html += f'<img width="100%" alt="{escape(alt)}" src="./assets/{loop}.gif"></picture>'
+        return f'<a href="{url}">{html}</a>'
     for media, small, dark in items:
         html += f'<source media="{media}" srcset="{render(key, fn, small, dark)}">'
     html += f'<img width="{50 if half else 100}%" alt="{escape(alt)}" src="{render(key, fn)}"></picture>'
@@ -461,6 +468,7 @@ def build():
                 lambda s, d: hero(s),
                 "你好，我是 RoinZhang（不卜）。写 Java，也在网页里飙车。逛逛我的博客",
                 BLOG,
+                loop="typing",
             )
         ],
         [
