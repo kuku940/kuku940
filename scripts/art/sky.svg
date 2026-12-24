@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 920 246">
+<defs>
+  <pattern id="bubu-dust" x="0" y="0" width="173" height="93" patternUnits="userSpaceOnUse">
+    <g fill="#aacbff"><circle cx="10" cy="11" r=".9"/><circle cx="71" cy="40" r=".7"/><circle cx="150" cy="79" r="1.1"/><circle cx="33" cy="72" r="1.3"/><circle cx="95" cy="21" r=".8"/></g>
+    <g fill="#7d96cf"><circle cx="22" cy="58" r=".62"/><circle cx="45" cy="32" r="1"/><circle cx="65" cy="82" r="1"/><circle cx="165" cy="51" r="1.2"/><circle cx="125" cy="5" r="1"/><circle cx="146" cy="36" r=".7"/><circle cx="104" cy="61" r="1.4"/><circle cx="134" cy="83" r=".6"/></g>
+  </pattern>
+  <linearGradient id="bubu-trail"><stop stop-color="#ffcb68"/><stop offset="1" stop-color="#ffedbd" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#bubu-dust)" opacity=".48" d="M0 0h920v246H0Z"/>
+<g id="shooting-stars">
+<path d="M290 53q43-26 102-45-52 21-102 45Zm243-11Q567 17 629 0q-43 17-96 42Z" fill="url(#bubu-trail)" opacity=".65"/>
+<path d="M298 44q.6 4 5 4-4.4 1-5 5-.4-4-5-5 4.6 0 5-4ZM715 15q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10ZM504 177q1 6 5 6-4 1-5 7-1-6-5-7 4 0 5-6Z" fill="#ffda7c"/>
+<path d="M276 152q1 6 6 7-5 0-6 7-1-7-6-7 5-1 6-7ZM517 49q1 8 6 8-5 1-6 9-1-8-6-9 5 0 6-8ZM77 174q1 6 5 6-4 1-5 7-1-6-5-7 4 0 5-6Z" fill="#c9dafc"/>
+</g>
+<path d="M647 246q111-9 171-32 49-18 107-66v99Z" fill="#244d8c" opacity=".5"/>
+<path d="M715 247q20-7 52-7c1-9 14-14 24-11q4-10 18-10 5-12 19-12 0-14 22-17 13-19 31-14 14-15 26-11 3-16 15-13v102Z" fill="#4774b3" opacity=".62"/>
+<path d="M777 246q5-7 20-7 3-10 18-11 8-12 21-10 5-16 26-13 3-9 21-13 12-15 25-11 5-6 15-6v74Z" fill="#7ea7d1"/>
+<path d="M819 246q11-10 28-11 5-10 20-10 9-18 23-15 6-12 17-10 5-10 14-10v56Z" fill="#b6d4de"/>
+<path d="M847 247q4-6 23-7 11-16 25-13 7-10 18-10 2-5 9-6v37Z" fill="#ffedce"/>
+</svg>

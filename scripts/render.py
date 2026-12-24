@@ -1,5 +1,5 @@
 """Build the profile on macOS with Python 3.10+ and fonttools.
-The cover illustration lives beside this script.
+The cover and the lower illustrations live in cover.webp and art/.
 Run python3 scripts/render.py from this directory. No network access needed.
 """
 
@@ -7,8 +7,8 @@ import re
 from base64 import b64encode
 from functools import lru_cache
 from html import escape
+from math import cos, sin, sqrt
 from pathlib import Path
-from random import Random
 
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
@@ -304,98 +304,208 @@ def lab(small):
     return w, h, clip(a, w, h)
 
 
-def tab_icon(k):
-    if k == 0:
-        return rect(1, 4, 38, 31, "#ffbe74", 6) + stroke("M10 14l7 6 -7 6M21 26h8", INK, 3)
-    if k == 1:
-        return (
-            path("M1 8Q1 3 8 3H32Q38 3 38 10V25Q38 31 31 31H16L6 39V31Q1 30 1 24Z", "#a0bdfd")
-            + dot(11, 17, 2.7, INK)
-            + dot(20, 17, 2.7, INK)
-            + dot(29, 17, 2.7, INK)
-        )
-    if k == 2:
-        return path(
-            "M2 12L20 2L38 12L20 22Z M2 22V17L20 27L38 17V22L20 32Z M2 32V27L20 37L38 27V32L20 42Z",
-            "#47b9a2",
-        )
-    return path("M2 3H28V22H13L7 27V22H2Z", "#ae91ff") + path(
-        "M17 26H32V14H39V33H34V39L26 33H17Z", "#8061cf"
-    )
+def artwork(name, x, y, width, height):
+    """Place a local illustration with its own viewBox inside a README image."""
+    svg = (Path("scripts/art") / f"{name}.svg").read_text().strip()
+    return svg.replace("<svg ", f'<svg x="{x}" y="{y}" width="{width}" height="{height}" ', 1)
 
 
-def heading(small, dark):
+def heading(name, small, dark):
     w = 480 if small else 936
-    a = g(
-        path("M0 0L28 3L24 37L-4 34Z", "#ffd963") + stroke("M3 9l18 2M2 16l13 1M1 23l18 2", INK, 2.5),
-        "translate(7 22) rotate(-10)",
-    )
-    a += t("从笔记本里挑了几页", 53, 50, 25, "cn", CREAM if dark else INK)
-    a += g(stroke("M0 6Q17 -3 31 2T57 1", CORAL, 3), "translate(217 57)")
-    a += t("全部文章", w - 105, 49, 18, "cn", "#a9bbff" if dark else "#3e50bd")
-    a += arrow(w - 21, 34, "#a9bbff" if dark else "#3e50bd", 0.9)
-    return w, 76, a
+    title, link = {
+        "journal": ("从笔记本里挑了几页", "全部文章"),
+        "projects": ("开源作品", "全部仓库"),
+    }[name]
+    more = "#b7c8f4" if dark else "#3c5191"
+    a = artwork(name, 2, 12, 36, 36)
+    a += t(title, 48, 39, 25, "cn", CREAM if dark else INK)
+    a += t(link, w - 32, 37, 19 if small else 17, "cn", more, 1)
+    a += arrow(w - 21, 23, more, 0.9)
+    return w, 59, a
 
 
-def note(k, small, dark):
-    w = 480 if small else 936
-    h = 62 if small else 66
-    a = g(tab_icon(k), "translate(4 10) scale(.92)")
-    title, tag = [
-        ("队列加倍，线程池为什么反而更慢？", "JAVA"),
-        ("查物流超时了，Agent 该重试还是停下？", "REACT"),
-        ("mini-spring", "IoC / AOP"),
-        ("im", "Netty"),
-    ][k]
-    front = CREAM if dark else INK
-    secondary = "#abbbd7" if dark else "#5b6380"
-    a += t(title, 57, 39, 21 if small else 22, "cn" if k < 2 else "heavy", front, limit=w - 92)
-    if k >= 2:
-        a += t(
-            ["手写容器和方法拦截", "从私聊到群聊"][k - 2],
-            214 if k == 2 else 108,
-            39,
-            19,
-            "zh",
-            secondary,
+def tile(a, height, small, right):
+    # Desktop pairs share a 16-unit gutter. Narrow pictures stack at full width.
+    card = clip(a, 460, height, 19)
+    if small:
+        return 460, height + (0 if right else 14), card
+    return 468, height, g(card, "translate(8 0)") if right else card
+
+
+def article(agent, small):
+    if agent:
+        label, lines = "AI AGENT", ("查物流超时了，Agent", "该重试还是停下？")
+        a = rect(0, 0, 460, 196, "#d7cbff") + artwork("timeout", 255, 0, 208, 196)
+        marker = "#8667f5"
+    else:
+        label, lines = "JAVA", ("队列加倍，线程池", "为什么反而更慢？")
+        a = rect(0, 0, 460, 196, "#ffe19a") + artwork("queue", 244, 0, 216, 196)
+        marker = "#ff7543"
+    tag, width = text(label, 26, 52, 18 if small else 17, "italic", spacing=0.75)
+    a += tag + arrow(37 + width, 39, k=0.8)
+    for line, y in zip(lines, [96, 134]):
+        a += t(line, 26, y, 27, spacing=-0.45, limit=260)
+    a += path("M26 147Q91 137 173 147C145 146 68 147 33 151Z", marker)
+    return tile(a, 196, small, agent)
+
+
+def project(chat, small, dark):
+    if chat:
+        title, subtitle, tags = "im", "从私聊到群聊", ["Netty"]
+        art = artwork("chat", 234, 0, 226, 160)
+        colors = (
+            ("#152c48", "#a7d6ff", "#e2f0ff", "#213f62", "#8cc3ff")
+            if dark
+            else ("#e1eeff", "#245899", "#1d3459", "#c6dff9", "#447bca")
         )
-    if not small:
-        a += t(tag, w - 44, 38, 16, "mono", secondary, 1)
-    a += arrow(w - 20, 24, front, 0.92)
-    if k != 3:
-        a += stroke(f"M4 {h - 1}H{w - 6}", "#2b3b54" if dark else "#e4e9f3", 1.4)
-    return w, h, a
+    else:
+        title, subtitle, tags = "mini-spring", "手写容器和方法拦截", ["IoC", "AOP"]
+        art = artwork("container", 245, 0, 215, 160)
+        colors = (
+            ("#103136", "#93f1d2", "#e0f5ef", "#1c4847", "#77e1ba")
+            if dark
+            else ("#dbf7ee", "#146354", "#142f39", "#bbe9d8", "#3c9f84")
+        )
+    bg, tint, body, chip, dust = colors
+    a = rect(0, 0, 460, 160, bg)
+    a += art.replace("var(--dust)", dust).replace("var(--tint)", tint)
+    name, width = text(title, 26, 53, 33, "italic", tint, spacing=-1)
+    a += name + arrow(40 + width, 34, tint, 1.12)
+    a += t(subtitle, 26, 87, 20 if small else 19, "zh", body)
+    x = 26
+    for tag in tags:
+        label, width = text(tag, x + 10, 125, 16 if small else 15, "bold", tint)
+        a += rect(x, 106, round(width + 20), 26, chip, 7) + label
+        x += round(width + 28)
+    return tile(a, 160, small, chat)
+
+
+# Highlight, midtone, shadow, and axial tilt for successive worlds.
+WORLDS = [
+    ("#fff5b9", "#ffc658", "#ff8244", -24),
+    ("#d3fff1", "#56dbcc", "#2392b8", 19),
+    ("#eedfff", "#ba94fa", "#8756cd", -10),
+    ("#fff3cb", "#ff9a68", "#f06659", -25),
+    ("#dff8ff", "#76c7ff", "#5271e2", 15),
+    ("#fff7ba", "#ffcc58", "#f78a39", -22),
+    ("#e1fff8", "#77efc1", "#4aadb1", -17),
+    ("#ffddb9", "#ff9c7a", "#f46757", 24),
+    ("#ffedff", "#bba2ff", "#7759e0", 27),
+    ("#edffff", "#65d7fb", "#4591ec", 5),
+    ("#f6ffda", "#74e9b5", "#30b3a0", -9),
+    ("#fff7c8", "#ffb168", "#fa7246", -26),
+]
+
+
+def planet(i, radius, ring):
+    light, mid, shadow, tilt = WORLDS[i % len(WORLDS)]
+    defs[f"world{i}"] = (
+        f'<radialGradient id="world{i}" cx=".3" cy=".22" r=".82">'
+        f'<stop stop-color="{light}"/><stop offset=".52" stop-color="{mid}"/>'
+        f'<stop offset="1" stop-color="{shadow}"/></radialGradient>'
+    )
+    defs["globe"] = '<clipPath id="globe"><circle r="20"/></clipPath>'
+    a = ""
+    if ring:
+        a += f'<ellipse rx="32" ry="7.2" fill="none" stroke="{light}" stroke-width="2.8"/>'
+    a += dot(0, 0, 20, f"url(#world{i})")
+    if ring or radius > 14:
+        detail = path(
+            "M-21-14Q0-9 21-15V-8Q0-4-21-10ZM-20-5Q3-1 21-6v3Q0 1-20-2ZM-20 7Q1 12 20 6v7Q0 17-20 11Z",
+            light,
+            attrs='opacity=".45"',
+        ) + path("M-19-9Q-6-5 6-8m-3 12Q12 4 22 1", "none", shadow, 2.2, 'opacity=".46"')
+    else:
+        detail = dot(-8, 7, 4.5, shadow) + dot(8, -8, 3.2, shadow) + dot(0, 12, 2, shadow)
+        detail = f'<g opacity=".48">{detail}</g>'
+    detail += path("M6-19C23 0 3 22-17 10Q-5 29 12 18T19-8Z", shadow, attrs='opacity=".33"')
+    detail += stroke("M-13-10q4-5 12-6", "#fff9dd", 2.5)
+    a += f'<g clip-path="url(#globe)">{detail}</g>'
+    if ring:
+        a += stroke("M-32 0A32 7.2 0 0 0 32 0", light, 2.8)
+    return g(a, f"rotate({tilt}) scale({radius / 20:.4f})")
 
 
 def chart(small):
-    w = 480 if small else 936
-    h = 214
-    a = rect(0, 0, w, h, "#101f48")
-    rng = Random(940)
-    for _ in range(w // 10):
-        a += dot(rng.randrange(w), rng.randrange(h), rng.choice([0.6, 0.9, 1.2]), "#526da2")
-    a += t("GitHub 贡献轨迹", 22, 39, 20, "cn", CREAM)
-    a += t("截至 " + AS_OF, w - 22, 38, 16, "zh", "#bccdf0", 1)
-    pts = [
-        (round(27 + i * (w - 54) / (len(TOTALS) - 1)), round(158 - n * 0.76))
-        for i, n in enumerate(TOTALS)
-    ]
-    d = "M" + "L".join(f"{x} {y}" for x, y in pts)
-    a += '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#516de3"/><stop offset="1" stop-color="#101f48"/></linearGradient></defs>'
-    a += path(d + "V184H27Z", "url(#fade)") + stroke(d, "#839ffd", 2)
-    a += spark(w - 108, 68, 6, GOLD) + spark(w - 87, 77, 3, CREAM)
-    for i, (x, y) in enumerate(pts):
-        a += spark(x, y, 7, GOLD) if TOTALS[i] > 50 else dot(x, y, 3.5, CREAM)
-        a += t(str(TOTALS[i]), x, y - 12, 17 if small else 15, "bold", CREAM, 0.5)
-        a += t(
-            ("’" + str(15 + i)) if small else str(2015 + i),
-            x,
-            194,
-            17 if small else 15,
-            "mono",
-            "#bfcced",
-            0.5,
+    w, row_height, rows = (480, 151, 2) if small else (936, 197, 1)
+    header = 60
+    h = header + row_height * rows
+    defs["night"] = """
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#071636"/><stop offset=".58" stop-color="#091a46"/><stop offset="1" stop-color="#102557"/>
+    </linearGradient>
+    <radialGradient id="horizon" cx=".9" cy="1.1" r=".6">
+      <stop stop-color="#235395"/><stop offset="1" stop-color="#235395" stop-opacity="0"/>
+    </radialGradient>"""
+    a = rect(0, 0, w, h, "url(#night)") + rect(0, 0, w, h, "url(#horizon)")
+    if small:
+        a += "<style>#shooting-stars{display:none}</style>"
+    a += artwork("sky", 0, 0, w, h)
+    a += artwork("saturn", 21, 19, 40, 35)
+    a += t("GitHub 贡献轨迹", 70, 45, 24, "cn", CREAM)
+    a += t("截至 " + AS_OF, w - 23, 42, 17 if small else 15, "zh", "#bccbeb", 1)
+
+    # The flight path is decorative. Contribution counts determine planet size.
+    scale = 0.72 if small else 1.08
+    rocket_x, rocket_y = w - (44 if small else 66), h - row_height * 0.60
+    per_row = (len(TOTALS) + rows - 1) // rows
+    for row in range(rows):
+        start = row * per_row
+        counts = TOTALS[start : start + per_row]
+        last_row = row == rows - 1
+        top = header + row_height * row
+        reserve = (95 if small else 143) if last_row else 0
+        step = (w - reserve - 12) / len(counts)
+        amp = row_height * (0.086 if small else 0.104)
+        marks = ""
+        previous = None
+        for j, count in enumerate(counts):
+            i = start + j
+            phase = (j + 0.66 + row * 2) * 1.075
+            x = round(9 + (j + 0.5) * step)
+            y = round(top + row_height * 0.48 - sin(phase) * amp)
+            slope = -cos(phase) * amp * 1.075
+            if previous is None:
+                route = f"M-5 {y - slope:.1f}Q{x / 2} {y - slope / 2:.1f} {x} {y}"
+            else:
+                px, py, ps = previous
+                route += f"C{px + step / 3:.1f} {py + ps / 3:.1f} {x - step / 3:.1f} {y - slope / 3:.1f} {x} {y}"
+            previous = x, y, slope
+            radius = min(1, step / 62) * (5.6 + 1.63 * sqrt(count))
+            ring = i in (0, 5, len(TOTALS) - 1)
+            marks += g(planet(i, radius, ring), f"translate({x} {y})")
+            marks += t(
+                str(count),
+                x,
+                y - round(max(12, radius)) - 9,
+                19,
+                "heavy",
+                "#ffe199" if ring else CREAM,
+                0.5,
+            )
+            marks += t(
+                str(2015 + i),
+                x,
+                top + row_height - 24,
+                17 if small else 15,
+                "bold",
+                "#c6d9f3",
+                0.5,
+            )
+        if last_row:
+            route += f"Q{rocket_x - 67 * scale:.1f} {rocket_y + 64 * scale:.1f} {rocket_x - 27 * scale:.1f} {rocket_y + 45 * scale:.1f}"
+        else:
+            route += f"Q{w - 3} {y + slope / 2:.1f} {w + 10} {y + slope:.1f}"
+        a += path(
+            route,
+            "none",
+            "#ffd481",
+            1.85,
+            'opacity=".86" stroke-linecap="round" stroke-dasharray="3.3 5.1"',
         )
+        a += marks
+    pilot = artwork("pilot", -65, -84, 130, 168)
+    a += g(pilot, f"translate({rocket_x} {rocket_y:.1f}) scale({scale})")
     return w, h, clip(a, w, h)
 
 
@@ -437,7 +547,7 @@ def render(key, fn, small=False, dark=False):
     return "./" + url
 
 
-def block(key, fn, alt, url=None, theme=False, half=False, loop=None):
+def block(key, fn, alt, url=None, theme=False, half=False, loop=None, stack=False):
     items = []
     if theme:
         items.append(("(max-width: 650px) and (prefers-color-scheme: dark)", True, True))
@@ -453,7 +563,8 @@ def block(key, fn, alt, url=None, theme=False, half=False, loop=None):
         html += f'<img width="100%" alt="{escape(alt)}" src="./assets/{loop}.gif"></picture>'
         return f'<a href="{url}">{html}</a>'
     for media, small, dark in items:
-        html += f'<source media="{media}" srcset="{render(key, fn, small, dark)}">'
+        width = ' width="100%"' if small and stack else ""
+        html += f'<source media="{media}"{width} srcset="{render(key, fn, small, dark)}">'
     html += f'<img width="{50 if half else 100}%" alt="{escape(alt)}" src="{render(key, fn)}"></picture>'
     if url:
         html = f'<a href="{url}">{html}</a>'
@@ -496,29 +607,56 @@ def build():
             )
         ],
         [
-            block("journal", heading, "从笔记本里挑了几页 · 全部文章", BLOG + "archives/", True),
             block(
-                "queue",
-                lambda s, d: note(0, s, d),
-                "队列加倍，线程池为什么反而更慢？",
-                BLOG + "2026/12/16/thread-pool/",
-                True,
+                "journal",
+                lambda s, d: heading("journal", s, d),
+                "从笔记本里挑了几页 · 全部文章",
+                BLOG + "archives/",
+                theme=True,
             ),
             block(
+                "queue",
+                lambda s, d: article(False, s),
+                "Java · 队列加倍，线程池为什么反而更慢？",
+                BLOG + "2026/12/16/thread-pool/",
+                half=True,
+                stack=True,
+            )
+            + block(
                 "timeout",
-                lambda s, d: note(1, s, d),
-                "查物流超时了，Agent 该重试还是停下？",
+                lambda s, d: article(True, s),
+                "AI Agent · 查物流超时了，Agent 该重试还是停下？",
                 BLOG + "2026/12/16/react-agent/",
-                True,
+                half=True,
+                stack=True,
+            ),
+        ],
+        [
+            block(
+                "projects",
+                lambda s, d: heading("projects", s, d),
+                "开源作品 · 全部仓库",
+                GIT.rstrip("/") + "?tab=repositories",
+                theme=True,
             ),
             block(
                 "container",
-                lambda s, d: note(2, s, d),
-                "mini-spring · 手写容器和方法拦截",
+                lambda s, d: project(False, s, d),
+                "mini-spring · 手写容器和方法拦截 · IoC / AOP",
                 GIT + "mini-spring",
-                True,
+                theme=True,
+                half=True,
+                stack=True,
+            )
+            + block(
+                "chat",
+                lambda s, d: project(True, s, d),
+                "im · 从私聊到群聊 · Netty",
+                GIT + "im",
+                theme=True,
+                half=True,
+                stack=True,
             ),
-            block("chat", lambda s, d: note(3, s, d), "im · 从私聊到群聊", GIT + "im", True),
         ],
         [
             block(
