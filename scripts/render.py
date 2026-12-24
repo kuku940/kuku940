@@ -225,7 +225,8 @@ def poster(game, small):
     a += stroke("M25 118q56 -8 121 -2", CREAM, 5)
     a += t(action, 24, 165, 30 if small else 19)
     a += arrow(157 if small else 112, 144 if small else 151, k=1.3 if small else 0.88)
-    return 456, 194, a
+    # Include half the gutter in each canvas so the outer edges line up at any width.
+    return 464, 194, a if game else g(a, "translate(8 0)")
 
 
 def hero(small):
@@ -446,7 +447,7 @@ def block(key, fn, alt, url=None, theme=False, half=False):
     html = "<picture>"
     for media, small, dark in items:
         html += f'<source media="{media}" srcset="{render(key, fn, small, dark)}">'
-    html += f'<img width="{49 if half else 100}%" alt="{escape(alt)}" src="{render(key, fn)}"></picture>'
+    html += f'<img width="{50 if half else 100}%" alt="{escape(alt)}" src="{render(key, fn)}"></picture>'
     if url:
         html = f'<a href="{url}">{html}</a>'
     return html
@@ -464,15 +465,14 @@ def build():
         ],
         [
             block(
-                "neon",
+                "arcade",
                 lambda s, d: poster(True, s),
                 "霓虹超车 · 开始游戏",
                 BLOG + "games/neon-overpass/",
                 half=True,
             )
-            + " "
             + block(
-                "binary",
+                "orbits",
                 lambda s, d: poster(False, s),
                 "引力之间 · 定制双星",
                 BLOG + "binary/",

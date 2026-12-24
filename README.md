@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <a href="https://kuku940.github.io/games/neon-overpass/"><picture><source media="(max-width: 650px)" srcset="./assets/neon-narrow.svg"><img width="49%" alt="霓虹超车 · 开始游戏" src="./assets/neon.svg"></picture></a> <a href="https://kuku940.github.io/binary/"><picture><source media="(max-width: 650px)" srcset="./assets/binary-narrow.svg"><img width="49%" alt="引力之间 · 定制双星" src="./assets/binary.svg"></picture></a>
+  <a href="https://kuku940.github.io/games/neon-overpass/"><picture><source media="(max-width: 650px)" srcset="./assets/arcade-narrow.svg"><img width="50%" alt="霓虹超车 · 开始游戏" src="./assets/arcade.svg"></picture></a><a href="https://kuku940.github.io/binary/"><picture><source media="(max-width: 650px)" srcset="./assets/orbits-narrow.svg"><img width="50%" alt="引力之间 · 定制双星" src="./assets/orbits.svg"></picture></a>
 </p>
 
 <p>
