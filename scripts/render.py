@@ -1,6 +1,10 @@
 """Build the profile on macOS with Python 3.10+ and fonttools.
-The cover and the lower illustrations live in cover.webp and art/.
-Run python3 scripts/render.py from this directory. No network access needed.
+The cover reuses the blog sky, whale and silent typing loop (WebP).
+Keep source art in scripts/art/ and the still in scripts/cover.webp.
+Run python3 scripts/render.py from the repository root. No network access needed.
+The station and planet come from the vending kiosk and the globe renderer.
+To refresh the loop, transcode public/orbits/typing.mp4 with FFmpeg using
+-an -vf fps=12,scale=680:-2 -c:v libwebp_anim -q:v 78 -loop 0 scripts/art/typing.webp
 """
 
 import re
@@ -18,8 +22,8 @@ GIT = "https://github.com/kuku940/"
 ART = Path("scripts/cover.webp")
 FONTS = Path("/System/Library/Fonts/Supplemental")
 # Public totals from github.com/users/kuku940/contributions by calendar year.
-AS_OF = "2026.12.23"
-TOTALS = [94, 92, 3, 18, 56, 99, 13, 1, 13, 2, 1, 30]
+AS_OF = "2026.12.28"
+TOTALS = [94, 92, 3, 18, 56, 99, 13, 1, 13, 2, 1, 42]
 
 
 @lru_cache(None)
@@ -141,10 +145,7 @@ def racing():
     car = path("M11 87L218 84L170 99L-29 96Z", INK)
     for x, y, r in [(46, 70, 18), (124, 71, 26), (201, 65, 19)]:
         car += g(
-            dot(0, 0, r, INK)
-            + dot(0, 0, r * 0.63, tip)
-            + dot(0, 0, r * 0.42, INK)
-            + dot(2, -2, 3, CREAM),
+            dot(0, 0, r, INK) + dot(0, 0, r * 0.63, tip) + dot(0, 0, r * 0.42, INK) + dot(2, -2, 3, CREAM),
             f"translate({x} {y}) scale(.68 1)",
         )
     car += path(
@@ -202,9 +203,7 @@ def binary():
             f"M0 -{r}A{r} {r} 0 0 0 -{r * 0.8} {r * 0.6} Q{r * 0.76} {r * 1.03} {r * 0.74} -{r * 0.67} Q{r * 0.4} -{r} 0 -{r}",
             body,
         )
-        disk += stroke(
-            f"M-{r * 0.73} -{r * 0.25}Q-{r * 0.67} -{r * 0.53} -{r * 0.37} -{r * 0.66}", CREAM, 5
-        )
+        disk += stroke(f"M-{r * 0.73} -{r * 0.25}Q-{r * 0.67} -{r * 0.53} -{r * 0.37} -{r * 0.66}", CREAM, 5)
         disk += dot(-r * 0.17, -r * 0.74, 2.5, CREAM)
         return disk
 
@@ -212,95 +211,129 @@ def binary():
     a += g(g(orb(32, "#ffe36d", "#ff8d48"), cls="rise"), "translate(399 61)")
     a += path("M258 129Q286 170 359 86Q405 31 434 49", "none", CREAM, 3)
     a += spark(347, 98, 17, CREAM) + dot(339, 14, 3, INK) + dot(430, 134, 3, CREAM)
+    a += artwork("letter", 254, 13, 66, 59)
     return clip(a, 456, 194)
 
 
-def poster(game, small):
-    a = racing() if game else binary()
-    title, tag, action = (
-        ("霓虹超车", "ARCADE", "开始游戏") if game else ("引力之间", "BINARY STARS", "定制双星")
+def media(name, x, y, width, height):
+    # Bundle assets locally. GitHub image embeds cannot fetch sibling files.
+    file = ART if name == "cover" else Path("scripts/art") / (name + ".webp")
+    data = b64encode(file.read_bytes()).decode()
+    return (
+        f'<image x="{x}" y="{y}" width="{width}" height="{height}" '
+        f'preserveAspectRatio="none" xlink:href="data:image/webp;base64,{data}"/>'
     )
+
+
+def hero(small, still=False):
+    w, h, sky = (600, 405, 350) if small else (960, 503, 419)
+    # Reuse the sky, silent typing loop and transparent whale from the blog.
+    size = 580 if small else 665
+    x = w - size + (38 if small else 0)
+    cat_h = round(size * 770 / 2041)
+    defs["sky"] = f"""
+    <clipPath id="window">{rect(0, 0, w, sky, "white", 24)}</clipPath>
+    <linearGradient id="horizontal">
+      <stop offset=".26" stop-color="white" stop-opacity="0"/>
+      <stop offset=".47" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="vertical" x2="0" y2="1">
+      <stop offset=".69" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="sides"><rect x="{x}" width="{size}" height="{cat_h}" fill="url(#horizontal)"/></mask>
+    <radialGradient id="boot">
+      <stop offset=".79" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="feet">
+      <rect x="{x}" width="{size}" height="{cat_h}" fill="url(#vertical)"/>
+      <ellipse cx="{x + size * 0.62}" cy="{cat_h * 0.69}" rx="{size * 0.10}" ry="{cat_h * 0.31}" fill="url(#boot)"/>
+      <ellipse cx="{x + size * 0.78}" cy="{cat_h * 0.69}" rx="{size * 0.10}" ry="{cat_h * 0.31}" fill="url(#boot)"/>
+    </mask>"""
+    defs["sky"] += f'<g id="sky-art">{media("whale-sky", 0, 0, w, sky)}</g>'
+    layer = '<use xlink:href="#sky-art"/>'
+    defs["sky"] += (
+        f'<mask id="bank"><rect x="{w * 0.25}" width="{w * 1.05}" height="{sky}" fill="url(#horizontal)"/></mask>'
+    )
+    layer += f'<g mask="url(#bank)"><use xlink:href="#sky-art" transform="translate({-w * 0.72} {-sky * 0.36}) scale(1.72 1.36)"/></g>'
+    cat = media("cover" if still else "typing", x, 0, size, cat_h)
+    layer += f'<g mask="url(#sides)"><g mask="url(#feet)">{cat}</g></g>'
+    for sx, sy, r in [(0.42, 0.25, 6), (0.55, 0.16, 4), (0.055, 0.46, 4), (0.35, 0.08, 4)]:
+        layer += g(spark(round(w * sx), round(sky * sy), r, GOLD), cls="glow")
+    meteor = path("M0 0L98 -52L4 1Z", CREAM) + spark(0, 0, 4, GOLD)
+    layer += g(g(meteor, cls="meteor"), f"translate({w * 0.5} 64)")
+    layer += g(g(meteor, cls="meteor late"), f"translate({w * 0.53} 114) scale(.62)")
+    if not small:
+        layer += stroke("M341 240C442 177 486 244 449 249C420 252 434 166 587 138", "#ffdf87", 2)
+        layer += spark(587, 138, 7, GOLD)
+    signature = g(t("Hello!", 0, 0, 41, "scribble", GOLD), "translate(4 45) rotate(-8)")
+    signature += stroke("M126 9l6 -9m6 25l12 -4M112 7l-3 -7", CORAL, 4)
+    signature += g(t("不卜", 0, 0, 88, "cn", CREAM, spacing=2), "translate(0 139) rotate(-4)")
+    signature += path("M3 154Q62 130 164 138Q89 139 11 161Z", GOLD)
+    signature += t("宇宙游乐园", 3, 202, 31, "cn", CREAM, spacing=5)
+    signature += rect(3, 227, 174, 44, "#df742a", 22)
+    signature += rect(3, 223, 174, 44, GOLD, 22)
+    signature += t("进来逛逛", 28, 252, 22) + arrow(133, 236, INK, 1.15)
+    layer += g(signature, "translate(35 16) scale(.79)" if small else "translate(70 15) scale(.90)")
+    a = f'<g clip-path="url(#window)">{layer}</g>'
+    a += media("cloud-whale", w * 0.01, h - w * 0.33, w * 0.98, w * 0.329)
+    return w, h, a
+
+
+def radio():
+    a = rect(0, 0, 456, 194, "#a7f1de")
+    a += path("M184 194Q291 173 334 94T470 8V194Z", "#71e0d0")
+    a += path("M302 194Q407 175 456 93V194Z", "#44c7be")
+    a += artwork("tuner", 214, 8, 244, 181)
+    return clip(a, 456, 194)
+
+
+def haven():
+    a = rect(0, 0, 456, 194, "#ffd6c0")
+    a += path("M162 194Q285 170 327 93T463 2V194Z", "#ffae91")
+    a += path("M318 194Q403 170 459 78V194Z", "#ff855f")
+    a += g(media("planet", 217, -5, 245, 192), cls="rise")
+    for x, y, r in [(256, 40, 11), (402, 146, 10), (286, 20, 5), (250, 119, 5)]:
+        a += spark(x, y, r, CREAM)
+    return clip(a, 456, 194)
+
+
+def poster(key, small):
+    draw, title, tag, action, right = {
+        "arcade": (racing, "霓虹超车", "ARCADE", "开一圈", False),
+        "post": (binary, "双星邮局", "BINARY POST", "寄纸飞机", True),
+        "radio": (radio, "星际电台", "ORBIT FM", "转动旋钮", False),
+        "haven": (haven, "我的小宇宙", "MY PLANET", "等一封回信", True),
+    }[key]
+    a = draw()
     a += t(tag, 24, 42, 21 if small else 15, "italic", spacing=1.1)
-    a += t(title, 22, 99, 46 if small else 36, spacing=-1)
+    a += t(title, 22, 99, 46 if small else 36, spacing=-1, limit=201)
     a += stroke("M25 118q56 -8 121 -2", CREAM, 5)
-    a += t(action, 24, 165, 30 if small else 19)
-    a += arrow(157 if small else 112, 144 if small else 151, k=1.3 if small else 0.88)
-    # Include half the gutter in each canvas so the outer edges line up at any width.
-    return 464, 194, a if game else g(a, "translate(8 0)")
+    call, width = text(action, 24, 165, 30 if small else 20)
+    a += call + arrow(width + 35, 144 if small else 151, k=1.3 if small else 0.88)
+    return 464, 194, g(a, "translate(8 0)") if right else a
 
 
-def hero(small):
-    w, h = 960, 362
-    img = b64encode(ART.read_bytes()).decode()
-    a = f'<image width="{w}" height="{h}" preserveAspectRatio="xMidYMid slice" xlink:href="data:image/webp;base64,{img}"/>'
-    # Keep the illustrated background still. Constellations and passing meteors
-    # sit on separate layers, with a static fallback for reduced motion.
-    for x, y, r in [
-        (505, 133, 7),
-        (412, 260, 4),
-        (302, 73, 5),
-        (30, 246, 3),
-        (230, 46, 3),
-        (880, 251, 6),
-        (543, 33, 4),
-        (456, 100, 3),
-    ]:
-        a += (
-            f'<g class="glow" style="animation-delay:-{x % 11 / 3:.2f}s">'
-            + spark(x, y, r, GOLD)
-            + "</g>"
-        )
-    streak = path("M0 0L84 -44L4 1Z", CREAM) + spark(0, 0, 5, GOLD)
-    a += g(g(streak, cls="meteor"), "translate(430 40)")
-    a += g(g(streak, cls="meteor late"), "translate(382 278) scale(.6)")
-    headline = t("RoinZhang", 0, 0, 81 if small else 78, "italic", CREAM, spacing=-3, limit=405)
-    a += g(headline, "translate(37 171) rotate(-4)")
-    a += g(t("Hello!", 0, 0, 51 if small else 46, "scribble", GOLD), "translate(48 93) rotate(-8)")
-    a += stroke("M183 51l7 -12m5 27l15 -5M165 47l-3 -12", CORAL, 5)
-    a += path("M47 192Q194 165 326 180Q210 179 65 200Z", GOLD)
-    if small:
-        a += t("我是不卜", 45, 252, 43, "cn", CREAM)
-        a += t("逛逛博客", 46, 317, 34, "cn", GOLD) + arrow(201, 288, GOLD, 1.65)
-    else:
-        a += t("我是不卜。写 Java，也在网页里飙车。", 46, 237, 21, "cn", CREAM, limit=367)
-        a += t("逛逛博客", 46, 300, 20, "cn", GOLD) + arrow(138, 283, GOLD)
-        a += t("kuku940.github.io", 179, 300, 17, "mono", "#bddcfc")
-    return w, h, clip(a, w, h, 24)
-
-
-def lab_art():
-    # Hand-built isometric blocks. A data packet travels through the circuit.
-    a = stroke("M0 81H64L113 42H241L288 80H395M5 105H94L151 64H215L277 110H383", "#89c8b6", 3)
-    a += stroke("M105 9L165 57L211 91L265 138M330 8L240 72L184 112H98", "#89c8b6", 3)
-    for x, y in [(4, 81), (383, 110), (331, 8), (110, 9), (96, 112), (266, 138)]:
-        a += dot(x, y, 5, INK) + dot(x, y, 2, CREAM)
-    a += g(g(dot(0, 0, 6, CORAL), cls="pulse"), "translate(0 81)")
-
-    def module(x, y, top, left, right, lift=False):
-        box = path("M0 0L37 -20L74 0V40L37 60L0 40Z", left, INK, 4)
-        box += path("M37 20L74 0V40L37 60Z", right, INK, 3)
-        box += path("M0 0L37 -20L74 0L37 20Z", top, INK, 3)
-        box += stroke("M8 21L26 31M8 29L26 39", INK, 3) + dot(62, 25, 4, INK)
-        return g(g(box, cls="rise" if lift else ""), f"translate({x} {y})")
-
-    a += module(71, 49, "#fffde8", "#ffb933", "#ff762b")
-    a += module(244, 45, "#fffde8", "#8fa5ff", "#5b67d1")
-    a += module(152, 76, "#f9ffef", "#71e2ca", "#33b2bc")
-    a += module(152, 34, "#fffde8", "#77e0ec", "#438ae1", True)
-    return a + spark(141, 17, 10, CORAL) + spark(249, 18, 7, INK)
-
-
-def lab(small):
-    if small:
-        w, h = 480, 156
-        a = rect(0, 0, w, h, "#aff1d9") + g(lab_art(), "translate(264 37) scale(.615)")
-        a += t("架构实验室", 20, 46, 29) + arrow(187, 23, k=1.3)
-        a += t("把线程池的队列加倍，", 20, 91, 21, "zh") + t("任务会更快完成吗？", 20, 126, 21, "zh")
-    else:
-        w, h = 936, 156
-        a = rect(0, 0, w, h, "#aff1d9") + g(lab_art(), "translate(539 9)")
-        a += t("架构实验室", 30, 65, 33) + arrow(218, 43, k=1.22)
-        a += t("给线程池多加四个排队名额，猜猜有几份报表能按时交？", 31, 112, 18, "zh", limit=497)
+def station(small):
+    w, h = (600, 222) if small else (936, 230)
+    art = 492 if small else 596
+    defs["platform"] = f"""
+    <linearGradient id="platform">
+      <stop offset="0" stop-color="#071133"/>
+      <stop offset="{1 - art / w + 0.002}" stop-color="#071133"/>
+      <stop offset=".66" stop-color="#071133" stop-opacity="0"/>
+    </linearGradient>"""
+    a = rect(0, 0, w, h, "#071133")
+    a += media("station", w - art, (h - art / 2) / 2, art, art / 2)
+    a += rect(0, 0, w, h, "url(#platform)")
+    for x, y in [(18, 112), (262, 62), (287, 155), (338, 45)]:
+        a += g(spark(x, y, 4, "#ffe593"), cls="glow")
+    x = 32 if small else 46
+    a += t("星际自动贩卖机", x, 43, 20 if small else 17, "cn", "#ffe393", spacing=3)
+    a += t("月背末班车", x - 2, 104, 44, "cn", CREAM)
+    a += t("投一枚星币，买一罐黄昏。", x, 146, 23 if small else 22, "cn", "#e6f3ff")
+    a += t("免费投币", x, 196, 24 if small else 20, "cn", GOLD)
+    a += arrow(x + (113 if small else 94), 179, GOLD, 1.05)
     return w, h, clip(a, w, h)
 
 
@@ -313,7 +346,7 @@ def artwork(name, x, y, width, height):
 def heading(name, small, dark):
     w = 480 if small else 936
     title, link = {
-        "journal": ("从笔记本里挑了几页", "全部文章"),
+        "park": ("今天玩点什么", "逛游乐场"),
         "projects": ("开源作品", "全部仓库"),
     }[name]
     more = "#b7c8f4" if dark else "#3c5191"
@@ -330,23 +363,6 @@ def tile(a, height, small, right):
     if small:
         return 460, height + (0 if right else 14), card
     return 468, height, g(card, "translate(8 0)") if right else card
-
-
-def article(agent, small):
-    if agent:
-        label, lines = "AI AGENT", ("查物流超时了，Agent", "该重试还是停下？")
-        a = rect(0, 0, 460, 196, "#d7cbff") + artwork("timeout", 255, 0, 208, 196)
-        marker = "#8667f5"
-    else:
-        label, lines = "JAVA", ("队列加倍，线程池", "为什么反而更慢？")
-        a = rect(0, 0, 460, 196, "#ffe19a") + artwork("queue", 244, 0, 216, 196)
-        marker = "#ff7543"
-    tag, width = text(label, 26, 52, 18 if small else 17, "italic", spacing=0.75)
-    a += tag + arrow(37 + width, 39, k=0.8)
-    for line, y in zip(lines, [96, 134]):
-        a += t(line, 26, y, 27, spacing=-0.45, limit=260)
-    a += path("M26 147Q91 137 173 147C145 146 68 147 33 151Z", marker)
-    return tile(a, 196, small, agent)
 
 
 def project(chat, small, dark):
@@ -469,7 +485,9 @@ def chart(small):
                 route = f"M-5 {y - slope:.1f}Q{x / 2} {y - slope / 2:.1f} {x} {y}"
             else:
                 px, py, ps = previous
-                route += f"C{px + step / 3:.1f} {py + ps / 3:.1f} {x - step / 3:.1f} {y - slope / 3:.1f} {x} {y}"
+                route += (
+                    f"C{px + step / 3:.1f} {py + ps / 3:.1f} {x - step / 3:.1f} {y - slope / 3:.1f} {x} {y}"
+                )
             previous = x, y, slope
             radius = min(1, step / 62) * (5.6 + 1.63 * sqrt(count))
             ring = i in (0, 5, len(TOTALS) - 1)
@@ -516,14 +534,13 @@ STYLE = """<style>
   .late{animation-delay:-3s}
   .rise{animation:up 2.8s ease-in-out infinite alternate}
   .drift{animation:down 2.8s ease-in-out infinite alternate}
+  .broadcast{animation:glimmer 1.2s ease-in-out infinite alternate}
   .rev{animation:drive 4s ease-in-out infinite}
-  .pulse{animation:send 3s linear infinite}
   @keyframes glimmer{to{opacity:.1}}
   @keyframes pass{0%{transform:translate(60px,-30px)}4%{opacity:1}13%,100%{opacity:0;transform:translate(-109px,57px)}}
   @keyframes up{to{transform:translateY(-8px)}}
   @keyframes down{to{transform:translateY(5px)}}
   @keyframes drive{0%,100%{transform:translateX(0)}30%{transform:translateX(-11px)}46%,68%{transform:translateX(10px)}}
-  @keyframes send{0%{transform:translate(0,0)}22%{transform:translate(64px,0)}38%{transform:translate(113px,-39px)}62%{transform:translate(241px,-39px)}78%{transform:translate(288px,-1px)}100%{transform:translate(395px,-1px)}}
 }
 </style>"""
 
@@ -532,7 +549,7 @@ def render(key, fn, small=False, dark=False):
     global defs
     defs = {}
     w, h, a = fn(small, dark)
-    styles = STYLE if any(f'class="{name}' in a for name in ["glow", "rev", "rise", "pulse"]) else ""
+    styles = STYLE if any(f'class="{name}' in a for name in ["glow", "rev", "rise", "broadcast"]) else ""
     doc = (
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
         + styles
@@ -547,7 +564,7 @@ def render(key, fn, small=False, dark=False):
     return "./" + url
 
 
-def block(key, fn, alt, url=None, theme=False, half=False, loop=None, stack=False):
+def block(key, fn, alt, url=None, theme=False, half=False, use_still=False, stack=False):
     items = []
     if theme:
         items.append(("(max-width: 650px) and (prefers-color-scheme: dark)", True, True))
@@ -555,13 +572,11 @@ def block(key, fn, alt, url=None, theme=False, half=False, loop=None, stack=Fals
     if theme:
         items.append(("(prefers-color-scheme: dark)", False, True))
     html = "<picture>"
-    if loop:
-        # Keep the original, responsive SVGs for visitors who prefer reduced motion.
-        html += f'<source media="(max-width: 650px) and (prefers-reduced-motion: reduce)" srcset="{render(key, fn, True)}">'
-        html += f'<source media="(prefers-reduced-motion: reduce)" srcset="{render(key, fn)}">'
-        html += f'<source media="(max-width: 650px)" srcset="./assets/{loop}-narrow.gif">'
-        html += f'<img width="100%" alt="{escape(alt)}" src="./assets/{loop}.gif"></picture>'
-        return f'<a href="{url}">{html}</a>'
+    if use_still:
+        # Browsers requesting reduced motion get a still without the typing loop.
+        for small, query in ((True, "(max-width: 650px) and "), (False, "")):
+            still = render(key + "-still", lambda s, d: hero(s, True), small)
+            html += f'<source media="{query}(prefers-reduced-motion: reduce)" srcset="{still}">'
     for media, small, dark in items:
         width = ' width="100%"' if small and stack else ""
         html += f'<source media="{media}"{width} srcset="{render(key, fn, small, dark)}">'
@@ -572,63 +587,40 @@ def block(key, fn, alt, url=None, theme=False, half=False, loop=None, stack=Fals
 
 
 def build():
+    def feature(key, label, route):
+        return block(key, lambda s, d: poster(key, s), label, BLOG + route, half=True)
+
     groups = [
         [
             block(
-                "takeoff",
+                "camp",
                 lambda s, d: hero(s),
-                "你好，我是 RoinZhang（不卜）。写 Java，也在网页里飙车。逛逛我的博客",
+                "你好，我是不卜（RoinZhang）。欢迎来我的宇宙游乐园！",
                 BLOG,
-                loop="typing",
+                use_still=True,
             )
         ],
         [
             block(
-                "arcade",
-                lambda s, d: poster(True, s),
-                "霓虹超车 · 开始游戏",
-                BLOG + "games/neon-overpass/",
-                half=True,
-            )
-            + block(
-                "orbits",
-                lambda s, d: poster(False, s),
-                "引力之间 · 定制双星",
-                BLOG + "binary/",
-                half=True,
-            )
-        ],
-        [
-            block(
-                "systems",
-                lambda s, d: lab(s),
-                "架构实验室 · 给线程池多加四个排队名额，猜猜有几份报表能按时交？",
-                BLOG + "labs/thread-pool/",
-            )
-        ],
-        [
-            block(
-                "journal",
-                lambda s, d: heading("journal", s, d),
-                "从笔记本里挑了几页 · 全部文章",
-                BLOG + "archives/",
+                "park",
+                lambda s, d: heading("park", s, d),
+                "今天玩点什么 · 逛游乐场",
+                BLOG + "games/",
                 theme=True,
             ),
+            feature("arcade", "霓虹超车 · 开一圈", "games/neon-overpass/")
+            + feature("post", "双星邮局 · 借双星的引力寄一架纸飞机", "binary/?play"),
+        ],
+        [
+            feature("radio", "星际电台 · 转动旋钮，找找隐藏频道", "radio/")
+            + feature("haven", "我的小宇宙 · 今天寄明信片，明天来拆回信", "#haven"),
+        ],
+        [
             block(
-                "queue",
-                lambda s, d: article(False, s),
-                "Java · 队列加倍，线程池为什么反而更慢？",
-                BLOG + "2026/12/16/thread-pool/",
-                half=True,
-                stack=True,
-            )
-            + block(
-                "timeout",
-                lambda s, d: article(True, s),
-                "AI Agent · 查物流超时了，Agent 该重试还是停下？",
-                BLOG + "2026/12/16/react-agent/",
-                half=True,
-                stack=True,
+                "station",
+                lambda s, d: station(s),
+                "月背末班车 · 到星际自动贩卖机买一罐黄昏",
+                BLOG + "play/vending/",
             ),
         ],
         [
@@ -669,11 +661,34 @@ def build():
             )
         ],
     ]
-    Path("README.md").write_text(
-        "<!-- Generated by scripts/render.py -->\n\n"
-        + "\n\n".join("<p>\n  " + "\n  ".join(group) + "\n</p>" for group in groups)
-        + "\n"
+
+    def paragraph(items):
+        return "<p>\n  " + "\n  ".join(items) + "\n</p>"
+
+    def nav(items):
+        links = [f'<a href="{href}">{label}</a>' for label, href in items]
+        return (
+            '<p align="center">我是 <strong>RoinZhang</strong>，写代码，也在月背卖汽水。<br>'
+            + " &nbsp;·&nbsp; ".join(links)
+            + "</p>"
+        )
+
+    sections = [paragraph(group) for group in groups]
+    sections.insert(
+        1,
+        nav(
+            [
+                ("宇航员证", BLOG + "about/"),
+                ("随笔", BLOG + "journal/"),
+                ("航行日志", BLOG + "log/"),
+                ("小站源码", GIT + "kuku940.github.io"),
+            ]
+        ),
     )
+    sections.insert(
+        -2, '<p align="center">看完<a href="' + BLOG + '?event=whales">鲸落星河</a>，带一只小鲸回家。</p>'
+    )
+    Path("README.md").write_text("<!-- Generated by scripts/render.py -->\n\n" + "\n\n".join(sections) + "\n")
 
 
 if __name__ == "__main__":
